@@ -188,13 +188,16 @@ class SmtpServer(threading.Thread):
             conn.sendall(b"220 mx.smtp.test ESMTP test\r\n")
             f = conn.makefile("rb")
             while True:
-                line = f.readline().strip().upper()
+                raw = f.readline().strip()
+                line = raw.upper()
                 if not line:
                     return
                 if line.startswith(b"EHLO"):
                     caps = [b"mx.smtp.test", b"PIPELINING", b"8BITMIME"] + ([b"STARTTLS"] if self.starttls else [])
                     conn.sendall(b"".join(b"250-" + c + b"\r\n" for c in caps[:-1]) + b"250 " + caps[-1] + b"\r\n")
-                elif line == b"STARTTLS":
+                elif raw == b"STARTTLS":
+                    # exact bytes the tool must send, on the first connection and on the reconnect it makes
+                    # for the unverified handshake: anything else (a lowercased verb, say) gets "221 bye"
                     conn.sendall(b"220 2.0.0 go ahead\r\n")
                     tls = self.ctx.wrap_socket(conn, server_side=True)
                     tls.recv(1024)
@@ -631,7 +634,11 @@ class TestSmtpStarttls(unittest.TestCase):
         _, r = audit("smtpbad.test", "--smtp", "--smtp-port", str(SMTP_OK.port))
         srv = r["smtp"]["servers"][0]
         self.assertTrue(srv["starttls"])
-        self.assertFalse(srv["cert_valid"])
+        # the unverified handshake on the reconnect must complete (it re-sends EHLO and STARTTLS): cert_valid is
+        # False, not None, and the TLS version is reported
+        self.assertIs(srv["cert_valid"], False)
+        self.assertIsNone(srv["error"])
+        self.assertTrue(srv["tls_version"].startswith("TLSv1."), srv)
         self.assertTrue(any(s == "MEDIUM" and "doesn't verify" in m for s, m in findings(r, "smtp")), findings(r, "smtp"))
 
     def test_no_starttls_is_high(self):
