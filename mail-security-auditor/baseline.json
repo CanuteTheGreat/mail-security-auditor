@@ -1,6 +1,6 @@
 {
  "id": "mail-security-auditor",
- "last_full": "2026-11-30",
+ "last_full": "2026-12-07",
  "sha": "086e8a7c7c199973fcfae57888fa2dca468ac4fd",
  "survivors": [
   "mail_audit.x__main__mutmut_153",
@@ -98,7 +98,6 @@
   "mail_audit.x_check_dmarc__mutmut_212",
   "mail_audit.x_check_dmarc__mutmut_218",
   "mail_audit.x_check_dmarc__mutmut_231",
-  "mail_audit.x_check_dmarc__mutmut_232",
   "mail_audit.x_check_dmarc__mutmut_233",
   "mail_audit.x_check_dmarc__mutmut_244",
   "mail_audit.x_check_dmarc__mutmut_246",
