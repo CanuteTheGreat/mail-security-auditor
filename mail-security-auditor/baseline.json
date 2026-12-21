@@ -1,6 +1,6 @@
 {
  "id": "mail-security-auditor",
- "last_full": "2026-12-14",
+ "last_full": "2026-12-21",
  "sha": "086e8a7c7c199973fcfae57888fa2dca468ac4fd",
  "survivors": [
   "mail_audit.x__main__mutmut_153",
