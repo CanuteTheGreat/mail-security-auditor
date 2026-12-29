@@ -190,7 +190,9 @@
     "tests/test_cli_contract.py::TestExitCodes::test_bad_args_is_2_with_message_on_stderr",
     "tests/test_cli_contract.py::TestExitCodes::test_unreachable_resolver_is_3_with_stderr_message_and_empty_stdout",
     "tests/test_cli_contract.py::TestExitCodes::test_unexpected_error_is_3_on_stderr_not_a_traceback_exit_1",
-    "tests/test_cli_contract.py::TestExitCodes::test_fail_on_never_is_0_even_with_findings"
+    "tests/test_cli_contract.py::TestExitCodes::test_fail_on_never_is_0_even_with_findings",
+    "tests/test_cli_contract.py::TestFailOn::test_every_value",
+    "tests/test_cli_contract.py::TestFailOn::test_default_is_medium"
    ],
    "flags": [
     "--fail-on"
@@ -229,7 +231,7 @@
   },
   {
    "id": "install-download",
-   "text": "https://errant.solutions/downloads/mail_audit.py",
+   "text": "https://errant.solutions/downloads/mail-security-auditor.py",
    "tests": [
     "ci/install-channels.sh#https://errant.solutions/downloads/$FILE"
    ]
@@ -271,6 +273,17 @@
     "tests/test_cli_contract.py::TestJson::test_results_is_one_entry_per_domain_in_order",
     "tests/test_cli_contract.py::TestJson::test_usage_error_leaves_stdout_empty",
     "tests/test_cli_contract.py::TestJson::test_schema_rejects_a_document_without_the_contract_keys"
+   ]
+  },
+  {
+   "id": "timeout",
+   "text": "`--timeout SECONDS` is the time one DNS query may take (default 4)",
+   "flags": [
+    "--timeout"
+   ],
+   "tests": [
+    "tests/test_cli_contract.py::TestHelpAndTimeout::test_timeout_limits_a_silent_resolver",
+    "tests/test_cli_contract.py::TestHelpAndTimeout::test_timeout_is_validated"
    ]
   }
  ]

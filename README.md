@@ -26,7 +26,7 @@ scoop install errant-tools/mail-security-auditor                 # after: scoop 
 ```
 
 Or download the single file (stdlib-only Python 3.7+) and run it directly:
-`curl -fsSLO https://errant.solutions/downloads/mail_audit.py && python3 mail_audit.py --help`.
+`curl -fsSLO https://errant.solutions/downloads/mail-security-auditor.py && python3 mail-security-auditor.py --help`.
 Every [release](https://git.canutethegreat.com/CanuteTheGreat/mail-security-auditor/releases) has a changelog, the wheel, the sdist and a `SHA256SUMS` file.
 The checksums are signed (`SHA256SUMS.asc`). Verify: `gpg --verify SHA256SUMS.asc SHA256SUMS` (key: https://errant.solutions/signing-key.asc, fingerprint `5439 3549 39B9 C055 2A68  E9BB E323 A6A3 AC0A 6506`, also in `keys/release-signing.asc`).
 Not on PyPI yet, so plain `pipx install mail-security-auditor` doesn't work until it's published there.
@@ -42,18 +42,25 @@ mail-security-auditor --selectors myselector example.com
 mail-security-auditor --resolver 10.0.0.53 example.com  # your own resolver(s), IP[:PORT], repeatable
 mail-security-auditor --smtp example.com                # also test STARTTLS on every MX (needs outbound port 25)
 mail-security-auditor --fail-on high example.com        # CI gate on HIGH only
+mail-security-auditor --timeout 8 example.com           # give each DNS query up to 8 seconds (default 4)
 ```
 
 Exit codes (the shared Errant Solutions CLI contract, see [docs/CLI-CONTRACT.md](docs/CLI-CONTRACT.md)):
 
 | Code | Meaning |
 |---|---|
-| 0 | no finding at or above `--fail-on` (default `medium`; `high`, `low`, `never` also accepted) |
+| 0 | no finding at or above `--fail-on` (default `medium`) |
 | 1 | at least one finding at or above `--fail-on` |
 | 2 | usage error |
 | 3 | unexpected runtime error, or no DNS resolver could be reached at all (message on stderr) |
 
-There are no legacy codes: this tool only ever documented 0, 1 and 2.
+There are no legacy codes: this tool only ever documented 0, 1 and 2, so an unreachable resolver (exit 3) prints
+no legacy line and there is nothing to remove in the next major version.
+
+`--fail-on LEVEL` takes `high`, `medium`, `low` or `never`; the default is `medium`, as in every 2.x release, and
+there are no older values to map: `high` exits 1 on a HIGH finding, `medium` also on MEDIUM, `low` also on LOW (INFO never
+fails), `never` always exits 0 for findings. `--timeout SECONDS` is the time one DNS query may take (default 4);
+the MTA-STS and BIMI HTTPS fetches get twice that and each SMTP connection (`--smtp`) three times that.
 
 `--json` prints one object with `schema_version` (currently 1), `tool`, `version`, `exit_code` and
 `results` (one entry per domain, the same objects 1.x printed as a top-level list); its JSON Schema is

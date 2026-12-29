@@ -12,6 +12,7 @@ import struct
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest import mock
 
@@ -33,6 +34,12 @@ ZONE = {
     ("_dmarc.clean.test", TXT): ["v=DMARC1; p=reject; rua=mailto:d@clean.test"],
     ("bad.test", MX): [b"\x00\x00\x00"],
     ("bad.test", TXT): ["v=spf1 +all"],
+    ("med.test", MX): [b"\x00\x00\x00"],  # worst finding MEDIUM: DMARC p=none
+    ("med.test", TXT): ["v=spf1 -all"],
+    ("_dmarc.med.test", TXT): ["v=DMARC1; p=none; rua=mailto:d@med.test"],
+    ("low.test", MX): [b"\x00\x00\x00"],  # worst finding LOW: DMARC p=quarantine
+    ("low.test", TXT): ["v=spf1 -all"],
+    ("_dmarc.low.test", TXT): ["v=DMARC1; p=quarantine; rua=mailto:d@low.test"],
 }
 
 
@@ -117,7 +124,7 @@ class TestExitCodes(unittest.TestCase):
             rc, out, err = cli(*args)
             self.assertEqual(rc, 2, args)
             self.assertEqual(out, "")
-            self.assertIn("usage:", err)
+            self.assertIn("usage:" if not args else "mail-security-auditor: error:", err)
 
     def test_unreachable_resolver_is_3_with_stderr_message_and_empty_stdout(self):
         rc, out, err = cli("--resolver", DEAD_RESOLVER, "clean.test")
@@ -125,6 +132,10 @@ class TestExitCodes(unittest.TestCase):
         self.assertEqual(out, "")
         self.assertIn("no DNS resolver reachable", err)
         self.assertIn(DEAD_RESOLVER, err)
+        self.assertEqual(len(err.splitlines()), 1, err)  # one error line, no legacy line, no traceback
+        self.assertTrue(err.startswith("mail-security-auditor: error: no DNS resolver reachable"), err)
+        self.assertNotIn("legacy", err)
+        self.assertNotIn("unexpected", err)
 
     def test_unreachable_resolver_with_json_keeps_stdout_empty(self):
         rc, out, err = cli("--json", "--resolver", DEAD_RESOLVER, "clean.test")
@@ -137,18 +148,87 @@ class TestExitCodes(unittest.TestCase):
         bad = os.path.join(tempfile.gettempdir(), "no-such-dir-mail-audit", "r.html")
         rc, out, err = cli_dns("--html", bad, "clean.test")
         self.assertEqual((rc, out), (3, ""))
-        self.assertIn("mail-security-auditor: error:", err)
+        self.assertIn("mail-security-auditor: error: cannot write --html", err)
+        self.assertNotIn("unexpected", err)
 
     def test_unexpected_error_is_3_on_stderr_not_a_traceback_exit_1(self):
         buf = io.StringIO()
         with mock.patch.object(tool, "_main", side_effect=RuntimeError("boom")), contextlib.redirect_stderr(buf):
             self.assertEqual(tool.main(["clean.test"]), 3)
-        self.assertIn("mail-security-auditor: error: RuntimeError: boom", buf.getvalue())
+        self.assertIn("mail-security-auditor: error: unexpected RuntimeError: boom", buf.getvalue())
+
+    def test_selftest_crash_is_exit_3_with_one_error_line_and_no_traceback(self):
+        rc, out, err = cs.run_cli(TOOL, ["clean.test"], env={"PYTHONPATH": NODNS, "ERRANT_SELFTEST_CRASH": "1"})
+        self.assertEqual((rc, out), (3, ""))
+        self.assertEqual(len(err.splitlines()), 1, err)
+        self.assertTrue(err.startswith("mail-security-auditor: error: unexpected RuntimeError"), err)
 
     def test_usage_error_in_main_is_still_systemexit_2(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
             tool.main(["--no-such-flag"])
         self.assertEqual(cm.exception.code, 2)
+
+
+class TestFailOn(unittest.TestCase):
+    """--fail-on high|medium|low|never (no older values); the default medium is what 2.0.0 did."""
+
+    def test_every_value(self):
+        # every domain also has the LOW "no DKIM under the common selectors", so clean.test is LOW-worst
+        table = {  # value: (bad.test HIGH, med.test MEDIUM, low.test LOW, clean.test LOW)
+            "high": (1, 0, 0, 0), "medium": (1, 1, 0, 0), "low": (1, 1, 1, 1), "never": (0, 0, 0, 0),
+        }
+        for value, codes in table.items():
+            got = tuple(cli_dns("--fail-on", value, d)[0] for d in ("bad.test", "med.test", "low.test", "clean.test"))
+            self.assertEqual(got, codes, value)
+
+    def test_default_is_medium(self):
+        got = tuple(cli_dns(d)[0] for d in ("bad.test", "med.test", "low.test", "clean.test"))
+        self.assertEqual(got, (1, 1, 0, 0))
+
+    def test_typo_suggests_and_abbreviation_is_an_error(self):
+        rc, out, err = cli_dns("--fail-on", "hig", "clean.test")
+        self.assertEqual((rc, out), (2, ""))
+        self.assertIn("did you mean 'high'", err)
+        rc, out, err = cli_dns("--fail", "never", "clean.test")
+        self.assertEqual((rc, out), (2, ""))
+        self.assertIn("unknown option --fail", err)
+        self.assertIn("--fail-on", err)
+
+
+class TestHelpAndTimeout(unittest.TestCase):
+    def test_help_is_at_most_80_columns_even_on_a_wide_terminal(self):
+        rc, out, err = cs.run_cli(TOOL, ["--help"], env={"COLUMNS": "200", "NO_COLOR": "1"})
+        self.assertEqual(rc, 0)
+        self.assertLessEqual(max(len(line) for line in out.splitlines()), 80)
+        for group in ("Target:", "Checks:", "Output:", "Failing:", "Network:", "Examples:", "Exit codes:"):
+            self.assertIn("\n" + group, out)
+        self.assertIn("--timeout SECONDS", out)
+
+    def test_no_arguments_prints_help_on_stderr_and_exits_2(self):
+        rc, out, err = cli()
+        self.assertEqual((rc, out), (2, ""))
+        self.assertIn("usage: mail-security-auditor", err)
+
+    def test_timeout_is_validated(self):
+        for bad in ("0", "-1", "abc"):
+            rc, out, err = cli_dns("--timeout", bad, "clean.test")
+            self.assertEqual((rc, out), (2, ""), bad)
+            self.assertIn("--timeout", err)
+
+    def test_timeout_limits_a_silent_resolver(self):
+        # a UDP socket that never answers: with --timeout 0.5 the single resolver is given up on after
+        # ~0.5 s (the default would wait 4 s), and the run ends as "no resolver reachable"
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.bind(("127.0.0.1", 0))
+        try:
+            addr = "127.0.0.1:%d" % sock.getsockname()[1]
+            t = time.time()
+            rc, out, err = cli("--timeout", "0.5", "--resolver", addr, "clean.test")
+            self.assertEqual((rc, out), (3, ""))
+            self.assertIn("no DNS resolver reachable", err)
+            self.assertLess(time.time() - t, 3.0)
+        finally:
+            sock.close()
 
 
 class TestJson(unittest.TestCase):

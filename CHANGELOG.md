@@ -2,6 +2,13 @@
 
 All notable changes. Versions are git tags; each tag has a Forgejo release with checksums.
 
+## 2.1.0 - 2026-12-29
+
+- Command-line standard of the Errant free tools (docs/CLI-STANDARD.md): `--help` is at most 80 columns, groups the options (Target, Checks, Output, Failing, Network), shows examples and one exit-code table; no abbreviations (`--fail` is now an error, not a guess for `--fail-on`); a typo in a flag or a choice says `did you mean ...?`; every error is `mail-security-auditor: error: <what> (<what to do>)` on stderr, an unexpected one exits 3 without a traceback; no arguments prints the help on stderr and exits 2.
+- New `--timeout SECONDS` (default 4, as before): the time one DNS query may take; the MTA-STS and BIMI HTTPS fetches get twice that and each SMTP connection three times that (the same factors as before). 0, negative and non-numbers are usage errors.
+- `--fail-on` is unchanged (`high|medium|low|never`, default `medium`, no older values). No resolver reachable still exits 3, now as one `error:` line that says what to do; a `--html` path that cannot be written is also one `error:` line (exit 3, as before).
+- Download name is the command name: `mail-security-auditor.py`.
+
 ## 2.0.0 - 2026-11-23
 
 - Shared CLI contract across the Errant Solutions tools ([docs/CLI-CONTRACT.md](docs/CLI-CONTRACT.md)): exit 0 clean, 1 findings, 2 usage/input error, 3 unexpected runtime error (an uncaught exception used to be a traceback with exit 1). This tool only ever documented 0, 1 and 2, so there are no legacy codes; 3 is new (unexpected error, or no DNS resolver reachable).

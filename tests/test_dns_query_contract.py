@@ -153,7 +153,9 @@ class TestMainErrorLine(unittest.TestCase):
         buf = io.StringIO()
         with mock.patch.object(tool, "_main", side_effect=RuntimeError("boom")), contextlib.redirect_stderr(buf):
             self.assertEqual(tool.main(["clean.test"]), 3)
-        self.assertEqual(buf.getvalue(), "mail-security-auditor: error: RuntimeError: boom\n")
+        lines = buf.getvalue().splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertTrue(lines[0].startswith("mail-security-auditor: error: unexpected RuntimeError: boom ("), lines[0])
 
     def test_html_report_is_written_as_utf8(self):
         path = os.path.join(tempfile.mkdtemp(), "r.html")
