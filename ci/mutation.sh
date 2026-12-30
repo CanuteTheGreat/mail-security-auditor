@@ -117,7 +117,20 @@ EOF
   # shellcheck disable=SC2086
   ulimit -d "$DATA_KB"
   echo "MUTATION: per-process data cap $((DATA_KB / 1024)) MiB ($CHILDREN children)"
-  mutmut run --max-children "$CHILDREN" $NAMES > /tmp/mutmut.log 2>&1 || fail_mutmut "mutmut run failed" /tmp/mutmut.log
+  # mutmut starts with one clean run of the whole suite; on a loaded shared host that run alone died with
+  # "RuntimeError: can'"'"'t start new thread" (run 175, 2026-12-30; the same suite passes under the same caps),
+  # before a single mutant ran. Only that start-up failure is retried, once; a real test failure
+  # fails again, and a failure during the mutant runs is never retried.
+  if ! mutmut run --max-children "$CHILDREN" $NAMES > /tmp/mutmut.log 2>&1; then
+    if grep -q "Failed to run clean test" /tmp/mutmut.log && grep -q "can.t start new thread" /tmp/mutmut.log; then
+      echo "MUTATION: clean test run hit a thread-start failure (host load), retrying once" >&2
+      cp /tmp/mutmut.log /tmp/mutmut-first-try.log
+      rm -rf mutants/mutmut-stats.json
+      mutmut run --max-children "$CHILDREN" $NAMES > /tmp/mutmut.log 2>&1 || fail_mutmut "mutmut run failed (second try)" /tmp/mutmut.log
+    else
+      fail_mutmut "mutmut run failed" /tmp/mutmut.log
+    fi
+  fi
   # Validate this selection before handing off a shard or advancing the baseline.
   # shellcheck disable=SC2086
   python3 ci/mutation-incremental.py mutmut-check $NAMES ||
