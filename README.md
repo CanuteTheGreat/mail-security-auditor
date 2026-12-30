@@ -19,8 +19,9 @@ straight to public resolvers 1.1.1.1 / 8.8.8.8 / 9.9.9.9).
 ## Install
 
 ```sh
-pipx install git+https://git.canutethegreat.com/CanuteTheGreat/mail-security-auditor.git        # latest release branch; puts `mail-security-auditor` on PATH
-pipx install git+https://git.canutethegreat.com/CanuteTheGreat/mail-security-auditor.git@v2.0.0  # a pinned release
+pipx install mail-security-auditor                                                              # from PyPI; puts `mail-security-auditor` on PATH
+pipx install git+https://git.canutethegreat.com/CanuteTheGreat/mail-security-auditor.git        # or straight from the source: the latest release branch
+pipx install git+https://git.canutethegreat.com/CanuteTheGreat/mail-security-auditor.git@v2.1.0  # a pinned release
 brew install canutethegreat/errant-tools/mail-security-auditor   # after: brew tap canutethegreat/errant-tools https://git.canutethegreat.com/CanuteTheGreat/homebrew-errant-tools
 scoop install errant-tools/mail-security-auditor                 # after: scoop bucket add errant-tools https://git.canutethegreat.com/CanuteTheGreat/scoop-errant-tools
 ```
@@ -29,7 +30,6 @@ Or download the single file (stdlib-only Python 3.7+) and run it directly:
 `curl -fsSLO https://errant.solutions/downloads/mail-security-auditor.py && python3 mail-security-auditor.py --help`.
 Every [release](https://git.canutethegreat.com/CanuteTheGreat/mail-security-auditor/releases) has a changelog, the wheel, the sdist and a `SHA256SUMS` file.
 The checksums are signed (`SHA256SUMS.asc`). Verify: `gpg --verify SHA256SUMS.asc SHA256SUMS` (key: https://errant.solutions/signing-key.asc, fingerprint `5439 3549 39B9 C055 2A68  E9BB E323 A6A3 AC0A 6506`, also in `keys/release-signing.asc`).
-Not on PyPI yet, so plain `pipx install mail-security-auditor` doesn't work until it's published there.
 
 ## Usage
 
